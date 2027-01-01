@@ -9,6 +9,14 @@ var energy: float = 100.0
 var objective: String = "EXPLORE"
 var _damage_cooldown: float = 0.0
 var _wing_phase: float = 0.0
+func _ready() -> void:
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	var collision := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 7.0
+	collision.shape = circle
+	add_child(collision)
+
 func configure(lab_world: LabWorld) -> void:
 	world = lab_world
 	global_position = world.spawn_position
