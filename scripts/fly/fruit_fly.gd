@@ -1,0 +1,55 @@
+extends CharacterBody2D
+class_name FruitFly
+signal health_changed(value: float)
+var world: LabWorld
+var brain := AutonomousBrain.new()
+var neural := NeuralController.new()
+var health: float = 100.0
+var energy: float = 100.0
+var objective: String = "EXPLORE"
+var _damage_cooldown: float = 0.0
+var _wing_phase: float = 0.0
+func configure(lab_world: LabWorld) -> void:
+	world = lab_world
+	global_position = world.spawn_position
+func set_objective(value: String) -> void:
+	objective = value.to_upper()
+	brain.set_objective(objective)
+func _physics_process(delta: float) -> void:
+	if world == null:
+		return
+	_wing_phase += delta*18.0
+	_damage_cooldown = maxf(0.0,_damage_cooldown-delta)
+	var direction := brain.think(world,global_position,delta)
+	neural.process_brain(direction,delta)
+	velocity = neural.get_velocity()
+	move_and_slide()
+	if world.get_nearest_threat_distance(global_position) < 23.0 and _damage_cooldown <= 0.0:
+		health = maxf(0.0,health-12.0)
+		_damage_cooldown = 0.8
+		health_changed.emit(health)
+	if world.collect_food_at(global_position):
+		energy = minf(100.0,energy+18.0)
+		health = minf(100.0,health+5.0)
+		health_changed.emit(health)
+	queue_redraw()
+func _draw() -> void:
+	var wing := sin(_wing_phase)*3.0
+	_ellipse(Vector2(-5,-8+wing),Vector2(5,9),Color("#b9e8e3",0.72))
+	_ellipse(Vector2(5,-8-wing),Vector2(5,9),Color("#b9e8e3",0.72))
+	for side in [-1.0,1.0]:
+		draw_line(Vector2(side*3,2),Vector2(side*10,8),Color("#202a2e"),2.0)
+		draw_line(Vector2(side*4,0),Vector2(side*11,1),Color("#202a2e"),2.0)
+		draw_line(Vector2(side*3,-2),Vector2(side*9,-7),Color("#202a2e"),2.0)
+	_ellipse(Vector2.ZERO,Vector2(8,11),Color("#b76b37"))
+	draw_circle(Vector2(-5,-6),3.5,Color("#e34e56"))
+	draw_circle(Vector2(5,-6),3.5,Color("#e34e56"))
+	draw_circle(Vector2(-5,-6),1.5,Color("#fff0dc"))
+	draw_circle(Vector2(5,-6),1.5,Color("#fff0dc"))
+	draw_circle(Vector2(0,-10),2.5,Color("#e6a65f"))
+func _ellipse(center: Vector2,radii: Vector2,color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(12):
+		var a := TAU*float(i)/12.0
+		points.append(center+Vector2(cos(a)*radii.x,sin(a)*radii.y))
+	draw_colored_polygon(points,color)
