@@ -60,6 +60,7 @@ func generate() -> void:
 		if p.distance_to(spawn_position) > 130.0:
 			threat_positions.append(p)
 	_setup_astar()
+	_build_wall_collisions()
 	queue_redraw()
 func _setup_astar() -> void:
 	astar.region = Rect2i(0,0,GRID_WIDTH,GRID_HEIGHT)
@@ -69,6 +70,27 @@ func _setup_astar() -> void:
 	for y in range(GRID_HEIGHT):
 		for x in range(GRID_WIDTH):
 			astar.set_point_solid(Vector2i(x,y), cells[y][x] == 1)
+
+func _build_wall_collisions() -> void:
+	for y in range(GRID_HEIGHT):
+		var x := 0
+		while x < GRID_WIDTH:
+			if cells[y][x] == 0:
+				x += 1
+				continue
+			var start_x := x
+			while x < GRID_WIDTH and cells[y][x] == 1:
+				x += 1
+			var run_width := x - start_x
+			var body := StaticBody2D.new()
+			body.position = Vector2((start_x + run_width * 0.5) * CELL, (y + 0.5) * CELL)
+			var collision := CollisionShape2D.new()
+			var rectangle := RectangleShape2D.new()
+			rectangle.size = Vector2(run_width * CELL, CELL)
+			collision.shape = rectangle
+			body.add_child(collision)
+			add_child(body)
+
 func _random_floor_position() -> Vector2:
 	for attempt in range(300):
 		var cell := Vector2i(rng.randi_range(1,GRID_WIDTH-2),rng.randi_range(1,GRID_HEIGHT-2))
