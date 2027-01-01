@@ -21,7 +21,8 @@ func think(world: Node, position: Vector2, delta: float) -> Vector2:
 	if objective == "FOOD" and has_target:
 		var food_still_exists := false
 		for food_point in world.get("food_positions"):
-			if (food_point as Vector2).distance_to(current_target) < 8.0:
+			var candidate: Vector2 = food_point
+			if candidate.distance_to(current_target) < 8.0:
 				food_still_exists = true
 				break
 		if not food_still_exists:
