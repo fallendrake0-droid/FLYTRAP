@@ -1,32 +1,48 @@
 extends RefCounted
 class_name AutonomousBrain
+
 var objective: String = "EXPLORE"
 var current_target: Vector2 = Vector2.ZERO
 var has_target: bool = false
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_index: int = 0
 var _repath_timer: float = 0.0
-var _last_target: Vector2 = Vector2.INF
+
 func set_objective(value: String) -> void:
 	objective = value.to_upper()
+	has_target = false
 	_path.clear()
 	_path_index = 0
 	_repath_timer = 0.0
+
 func think(world: Node, position: Vector2, delta: float) -> Vector2:
 	_repath_timer -= delta
-	var target := _choose_target(world, position)
-	if not has_target or target.distance_to(_last_target) > 20.0 or _repath_timer <= 0.0:
-		current_target = target
-		_last_target = target
-		_path = world.find_path(position, target)
+	var choose_new_target := not has_target or position.distance_to(current_target) < 18.0
+	if objective == "FOOD" and has_target:
+		var food_still_exists := false
+		for food_point in world.get("food_positions"):
+			if (food_point as Vector2).distance_to(current_target) < 8.0:
+				food_still_exists = true
+				break
+		if not food_still_exists:
+			choose_new_target = true
+	if objective == "EVADE" and _repath_timer <= 0.0:
+		choose_new_target = true
+	if choose_new_target:
+		current_target = _choose_target(world, position)
+		has_target = true
+		_path.clear()
+		_path_index = 0
+	if _path.is_empty() or _repath_timer <= 0.0:
+		_path = world.find_path(position, current_target)
 		_path_index = 0
 		_repath_timer = 0.35
-		has_target = true
 	if _path.is_empty():
 		return Vector2.ZERO
 	while _path_index < _path.size() - 1 and position.distance_to(_path[_path_index]) < 13.0:
 		_path_index += 1
 	return (_path[_path_index] - position).normalized()
+
 func _choose_target(world: Node, position: Vector2) -> Vector2:
 	var threats: Array = world.get("threat_positions")
 	var food: Array = world.get("food_positions")
@@ -45,6 +61,7 @@ func _choose_target(world: Node, position: Vector2) -> Vector2:
 	if not food.is_empty():
 		return _nearest(position, food)
 	return exit_point
+
 func _nearest(origin: Vector2, points: Array) -> Vector2:
 	var best := Vector2.INF
 	var best_distance := INF
