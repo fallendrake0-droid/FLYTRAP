@@ -132,6 +132,13 @@ func is_hazard_damaging(point: Vector2) -> bool:
 			return true
 	return false
 
+func get_enemy_positions() -> Array:
+	var result: Array = []
+	for enemy in enemies:
+		if is_instance_valid(enemy):
+			result.append(enemy.global_position)
+	return result
+
 func damage_nearest_enemy(point: Vector2, radius: float, amount: float) -> bool:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[i]
