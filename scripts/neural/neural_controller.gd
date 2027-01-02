@@ -5,8 +5,8 @@ var scanner := NeuralScanner.new()
 var decoder := NeuralDecoder.new()
 var motor := MotorController.new()
 var latest_decoded: Dictionary = {}
-func process_brain(direction: Vector2, delta: float) -> Dictionary:
-	var raw := population.encode_direction(direction)
+func process_brain(direction: Vector2, delta: float, actions: Dictionary = {}) -> Dictionary:
+	var raw := population.encode_direction(direction, actions)
 	scanner.submit(raw, delta)
 	var packet := scanner.read_ready()
 	if not packet.is_empty():
