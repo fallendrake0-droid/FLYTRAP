@@ -20,6 +20,7 @@ func _ready() -> void:
 	fly = FLY_SCRIPT.new()
 	add_child(fly)
 	fly.configure(world)
+	world.spawn_enemies(fly)
 	fly.health_changed.connect(_on_health_changed)
 	_build_hud()
 	fly.set_objective("EXPLORE")
@@ -74,6 +75,7 @@ func _build_hud() -> void:
 	_add_objective_button(controls, "SEEK FOOD", "FOOD")
 	_add_objective_button(controls, "REACH EXIT", "EXIT")
 	_add_objective_button(controls, "EVADE", "EVADE")
+	_add_objective_button(controls, "STING", "ATTACK")
 	message_label = Label.new()
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.anchor_left = 0.0
@@ -102,7 +104,7 @@ func _on_health_changed(value: float) -> void:
 func _update_hud() -> void:
 	objective_label.text = "OPERATOR OBJECTIVE: " + fly.objective
 	health_label.text = "HEALTH: %d%%   ENERGY: %d%%" % [int(fly.health), int(fly.energy)]
-	food_label.text = "SAMPLES: %d   SIGNAL: %d%%" % [world.food_positions.size(), int(fly.neural.scanner.signal_quality * 100.0)]
+	food_label.text = "SAMPLES: %d   HOSTILES: %d   SIGNAL: %d%%" % [world.food_positions.size(), world.enemies.size(), int(fly.neural.scanner.signal_quality * 100.0)]
 	var decoded: Dictionary = fly.neural.latest_decoded
 	var movement: Vector2 = decoded.get("movement", Vector2.ZERO)
 	telemetry_label.text = "SCANNER 20 Hz  |  LATENCY %.0f ms  |  QUEUE %d\nDECODED MOTOR VECTOR  X %.2f  Y %.2f  |  %s" % [
