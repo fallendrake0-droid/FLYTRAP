@@ -13,6 +13,7 @@ var food_label: Label
 var message_label: Label
 var _message_time: float = 0.0
 var _escaped: bool = false
+var _game_over: bool = false
 
 func _ready() -> void:
 	world = WORLD_SCRIPT.new()
@@ -28,6 +29,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if fly == null:
 		return
+	if fly.health <= 0.0 and not _game_over:
+		_game_over = true
+		fly.set_physics_process(false)
+		message_label.text = "SPECIMEN LOST — RESTART TO TRY AGAIN"
+		message_label.visible = true
 	if not _escaped and fly.global_position.distance_to(world.exit_position) < 19.0:
 		_escaped = true
 		message_label.text = "LABORATORY EXIT REACHED — SPECIMEN SECURED"
@@ -76,6 +82,12 @@ func _build_hud() -> void:
 	_add_objective_button(controls, "REACH EXIT", "EXIT")
 	_add_objective_button(controls, "EVADE", "EVADE")
 	_add_objective_button(controls, "STING", "ATTACK")
+	var restart := Button.new()
+	restart.text = "RESTART"
+	restart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	restart.custom_minimum_size = Vector2(0, 46)
+	restart.pressed.connect(func() -> void: get_tree().reload_current_scene())
+	controls.add_child(restart)
 	message_label = Label.new()
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.anchor_left = 0.0
