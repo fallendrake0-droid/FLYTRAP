@@ -1,5 +1,7 @@
 extends Node2D
 class_name LabWorld
+const ENEMY_SCRIPT = preload("res://scripts/world/lab_enemy.gd")
+const HAZARD_SCRIPT = preload("res://scripts/world/lab_hazard.gd")
 const CELL := 32
 const GRID_WIDTH := 29
 const GRID_HEIGHT := 19
@@ -10,6 +12,8 @@ var threat_positions: Array[Vector2] = []
 var exit_position: Vector2 = Vector2.ZERO
 var spawn_position: Vector2 = Vector2.ZERO
 var explored: Dictionary = {}
+var enemies: Array[LabEnemy] = []
+var hazards: Array[LabHazard] = []
 var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	rng.randomize()
@@ -61,6 +65,7 @@ func generate() -> void:
 			threat_positions.append(p)
 	_setup_astar()
 	_build_wall_collisions()
+	_build_hazards()
 	queue_redraw()
 func _setup_astar() -> void:
 	astar.region = Rect2i(0,0,GRID_WIDTH,GRID_HEIGHT)
@@ -90,6 +95,55 @@ func _build_wall_collisions() -> void:
 			collision.shape = rectangle
 			body.add_child(collision)
 			add_child(body)
+
+func spawn_enemies(fly: Node2D) -> void:
+	enemies.clear()
+	for start in threat_positions:
+		var enemy: LabEnemy = ENEMY_SCRIPT.new()
+		add_child(enemy)
+		enemy.configure(self, fly, start)
+		enemies.append(enemy)
+
+func _build_hazards() -> void:
+	hazards.clear()
+	var kinds := ["LASER", "ELECTRIC", "STEAM", "LASER", "ELECTRIC"]
+	for i in range(kinds.size()):
+		var point := _random_floor_position()
+		if point.distance_to(spawn_position) < 125.0 or point.distance_to(exit_position) < 100.0:
+			continue
+		var hazard: LabHazard = HAZARD_SCRIPT.new()
+		hazard.configure(kinds[i], rng.randf_range(0.0, 2.4))
+		hazard.position = point
+		add_child(hazard)
+		hazards.append(hazard)
+
+func random_walkable_near(origin: Vector2, distance: float) -> Vector2:
+	for attempt in range(40):
+		var angle := rng.randf_range(0.0, TAU)
+		var point := origin + Vector2.RIGHT.rotated(angle) * rng.randf_range(35.0, distance)
+		var cell := world_to_cell(point)
+		if cell.x > 0 and cell.y > 0 and cell.x < GRID_WIDTH - 1 and cell.y < GRID_HEIGHT - 1 and cells[cell.y][cell.x] == 0:
+			return cell_to_world(cell)
+	return origin
+
+func is_hazard_damaging(point: Vector2) -> bool:
+	for hazard in hazards:
+		if hazard.active and hazard.global_position.distance_to(point) < hazard.radius + 7.0:
+			return true
+	return false
+
+func damage_nearest_enemy(point: Vector2, radius: float, amount: float) -> bool:
+	for i in range(enemies.size() - 1, -1, -1):
+		var enemy := enemies[i]
+		if not is_instance_valid(enemy):
+			enemies.remove_at(i)
+			continue
+		if enemy.global_position.distance_to(point) <= radius:
+			if enemy.take_damage(amount):
+				enemy.queue_free()
+				enemies.remove_at(i)
+			return true
+	return false
 
 func _random_floor_position() -> Vector2:
 	for attempt in range(300):
@@ -155,8 +209,9 @@ func collect_food_at(point: Vector2, radius: float = 17.0) -> bool:
 	return false
 func get_nearest_threat_distance(point: Vector2) -> float:
 	var nearest := INF
-	for threat in threat_positions:
-		nearest = minf(nearest,point.distance_to(threat))
+	for enemy in enemies:
+		if is_instance_valid(enemy):
+			nearest = minf(nearest, point.distance_to(enemy.global_position))
 	return nearest
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,Vector2(GRID_WIDTH*CELL,GRID_HEIGHT*CELL)),Color("#101b20"))
@@ -171,8 +226,6 @@ func _draw() -> void:
 	for p in food_positions:
 		draw_circle(p,6.0,Color("#a9e66e"))
 		draw_circle(p,2.0,Color("#e7ffb0"))
-	for p in threat_positions:
-		draw_circle(p,9.0,Color("#e65d5d"))
-		draw_circle(p,4.0,Color("#ffb26b"))
+
 	draw_rect(Rect2(exit_position-Vector2(11,11),Vector2(22,22)),Color("#65d6cb"),false,3.0)
 	draw_line(exit_position+Vector2(-6,0),exit_position+Vector2(6,0),Color.WHITE,2.0)
