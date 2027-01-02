@@ -27,7 +27,7 @@ func think(world: Node, position: Vector2, delta: float) -> Vector2:
 				break
 		if not food_still_exists:
 			choose_new_target = true
-	if objective == "EVADE" and _repath_timer <= 0.0:
+	if (objective == "EVADE" or objective == "ATTACK") and _repath_timer <= 0.0:
 		choose_new_target = true
 	if choose_new_target:
 		current_target = _choose_target(world, position)
@@ -45,13 +45,15 @@ func think(world: Node, position: Vector2, delta: float) -> Vector2:
 	return (_path[_path_index] - position).normalized()
 
 func _choose_target(world: Node, position: Vector2) -> Vector2:
-	var threats: Array = world.get("threat_positions")
+	var threats: Array = world.get_enemy_positions()
 	var food: Array = world.get("food_positions")
 	var exit_point: Vector2 = world.get("exit_position")
 	if objective == "EXIT":
 		return exit_point
 	if objective == "FOOD" and not food.is_empty():
 		return _nearest(position, food)
+	if objective == "ATTACK" and not threats.is_empty():
+		return _nearest(position, threats)
 	if objective == "EVADE" and not threats.is_empty():
 		var away := (position - _nearest(position, threats)).normalized()
 		return world.clamp_to_walkable(position + away * 150.0, position)
